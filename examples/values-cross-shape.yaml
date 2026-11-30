@@ -1,0 +1,50 @@
+# Cross-shape capacity: 4C nodes are nearly full, 16C nodes next to them have room.
+#
+# There is no pool layer to configure. Every participating node is judged on its own slots,
+# real CPU and real memory, and any node with room can take a pod from any other node —
+# 4C -> 16C is an ordinary move, not a special case.
+#   helm template node-leveler ./chart -f examples/values-cross-shape.yaml | kubectl diff -f -
+namespace: cluster-ops
+
+image:
+  repository: ghcr.io/concurrent2024/node-leveler
+  tag: "v0.2.0"
+
+suspend: true
+config:
+  MODE: "dry-run"
+  CLUSTER_NAME: "staging"
+
+  # Only these nodes take part. A label filter: "<key>=<value>|<value>".
+  # Leave empty on a cluster without grouping labels — every Ready node then participates.
+  NODE_SCOPE: "group=general"
+  NS_INCLUDE: "^(app|batch)\\d+$"
+
+  # Slots are the waterline that actually blocks scheduling here
+  HOT_SLOT: "90"             # a node over this is a source
+  TARGET_POD_MAX: "90"       # and may not receive anything above this after the move
+  ALLOC_PRESSURE_HIGH: "98"
+
+  # Real usage still guards OOM and picks the driver dimension
+  MEM_BASIS: "physical"
+  MEM_ACT_HIGH: "85"
+  MEM_CRITICAL: "90"
+  PHYS_AFTER_MEM_MAX: "82"
+
+  # Capacity is a whole-cluster fact: a 4C node at 98% next to a 16C node at 70% is a
+  # distribution problem, never a capacity alarm.
+  CAPACITY_WARN: "88"
+  CAPACITY_ORDER: "92"
+  CAPACITY_URGENT: "95"
+
+  # Bounded churn: only multi-replica Deployments, a few per round
+  MAX_PER_CYCLE: "3"
+  MAX_PER_NODE: "4"
+  MAX_PER_NS: "1"
+  MAX_SINGLE_REPLICA: "0"
+  MAX_STS_PER_CYCLE: "0"
+  DAILY_BUDGET: "60"
+
+  CORDON_GUIDE: "true"
+  CORDON_LABEL: "node-leveler/cordoned"
+  LANDING_GUARD: "true"
