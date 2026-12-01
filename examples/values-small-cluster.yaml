@@ -1,0 +1,56 @@
+# Small cluster: a handful of general-purpose nodes, one namespace tier.
+# Copy this file, adjust NODE_SCOPE / NS_INCLUDE / thresholds, then:
+#   helm template node-leveler ./chart -f examples/values-small-cluster.yaml | kubectl diff -f -
+namespace: cluster-ops
+
+image:
+  repository: ghcr.io/concurrent2024/node-leveler
+  tag: "v0.2.0"
+
+# nothing runs until you flip these two
+suspend: true
+config:
+  MODE: "dry-run"
+
+  # --- where to look -------------------------------------------------------
+  # A label filter, not a pool: "<key>=<value>" / "<key>=<value>|<value>" to include,
+  # "<key>=!<value>|!<value>" to exclude everything else. Empty = every Ready node.
+  NODE_SCOPE: ""
+  NS_INCLUDE: "^(app|batch)\\d+$"
+  NS_EXCLUDE: ""
+  DENY_WORKLOADS: ""
+
+  # --- waterlines (percent) ------------------------------------------------
+  HOT_SLOT: "90"            # a node over this is a source
+  CPU_HIGH: "75"
+  MEM_HIGH: "80"
+  TARGET_POD_MAX: "90"      # a target must stay under this after the move
+  TARGET_CPU_MAX: "85"
+  TARGET_MEM_MAX: "80"
+  MEM_BASIS: "physical"     # judge hot nodes by physical memory
+  MEM_ACT_HIGH: "85"
+  CPU_ACT_HIGH: "60"
+  PHYS_AFTER_MEM_MAX: "85"
+
+  # --- capacity tiers (whole cluster) --------------------------------------
+  CAPACITY_WARN: "88"
+  CAPACITY_ORDER: "92"
+  CAPACITY_URGENT: "95"
+
+  # --- quotas --------------------------------------------------------------
+  MAX_PER_CYCLE: "4"
+  MAX_PER_NODE: "4"
+  MAX_PER_NS: "2"
+  MAX_SINGLE_REPLICA: "0"   # 0 = never restart a single-replica workload
+  MAX_STS_PER_CYCLE: "0"
+  DAILY_BUDGET: "100"
+  COOLDOWN_HOURS: "6"
+
+  # --- behaviour -----------------------------------------------------------
+  CORDON_GUIDE: "true"
+  CORDON_LABEL: "node-leveler/cordoned"
+  LANDING_GUARD: "true"
+  AUTO_DOWNGRADE: "true"
+  SETTLE_TIMEOUT: "300"
+  CLUSTER_NAME: "my-cluster"
+  NOTIFY_ENABLED: "true"
